@@ -1,0 +1,10 @@
+# Generated files: ignored by default.
+# To publish a chosen file, force-add it:  git add -f output/base.wav
+output/*
+!output/.gitkeep
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store

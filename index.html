@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shepard Tone Illusion</title>
+<meta name="description" content="Interactive Shepard tone and Risset glissando demo: an auditory illusion of endlessly rising pitch.">
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #151b23;
+    --panel-2: #1c2430;
+    --line: #2a3441;
+    --ink: #e6edf3;
+    --muted: #8b98a8;
+    --accent: #58a6ff;
+    --curve: #f0883e;
+    --track: #ffd166;
+    --danger: #ff7b72;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 64px; }
+  header h1 { font-size: 26px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); }
+  .warn { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .warn b { color: var(--ink); font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; margin-top: 22px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .panel h2 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+
+  .transport { display: flex; gap: 8px; margin-bottom: 16px; }
+  button {
+    font: inherit; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  button:hover { border-color: #3d4a5c; background: #222c3a; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #startBtn { flex: 1; background: var(--accent); color: #0b1320; border-color: var(--accent); font-weight: 650; }
+  #startBtn:hover { filter: brightness(1.08); }
+  #startBtn.on { background: var(--panel-2); color: var(--ink); border-color: var(--line); }
+  #stopBtn { flex: 1; }
+
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 6px 8px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.active { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+
+  .ctl { margin-bottom: 14px; }
+  .ctl .lab { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .ctl .lab output { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ctl.dim { opacity: .45; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .presets button { font-size: 13px; padding: 6px 8px; text-align: left; }
+  .presets button.active { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  #presetDesc { font-size: 13px; color: var(--muted); margin: 10px 0 0; min-height: 3.2em; }
+
+  .viz { display: grid; gap: 18px; }
+  .vizrow { display: grid; grid-template-columns: 1fr 170px; gap: 18px; }
+  @media (max-width: 560px) { .vizrow { grid-template-columns: 1fr; } }
+  canvas { display: block; width: 100%; }
+  #partials { height: 260px; }
+  #chroma { height: 170px; max-width: 170px; margin: 0 auto; }
+  #spec { height: 230px; border-radius: 6px; background: #000; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .cap { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  article { margin-top: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { article { grid-template-columns: 1fr; } }
+  article section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  article h3 { margin: 0 0 8px; font-size: 17px; font-weight: 620; }
+  article p { margin: 0 0 10px; color: #c9d3de; }
+  article p:last-child { margin-bottom: 0; }
+  article em { color: var(--ink); font-style: normal; font-weight: 600; }
+  .full { grid-column: 1 / -1; }
+  dl.pre { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; margin: 0; }
+  dl.pre dt { font-weight: 600; }
+  dl.pre dd { margin: 0; color: #c9d3de; }
+  @media (max-width: 560px) { dl.pre { grid-template-columns: 1fr; } dl.pre dd { margin-bottom: 6px; } }
+  .ref { font-size: 13px; color: var(--muted); }
+  .ref i { color: var(--ink); }
+  kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel-2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Shepard Tones &amp; the Risset Glissando</h1>
+    <p>An auditory illusion of a pitch that rises forever without getting higher.</p>
+    <p class="warn"><b>Use headphones and start quiet.</b> Volume starts low on purpose. Press <kbd>Space</kbd> to start or stop.</p>
+  </header>
+
+  <div class="grid">
+    <!-- Controls -->
+    <div class="panel" id="controls">
+      <div class="transport">
+        <button id="startBtn" type="button">Start</button>
+        <button id="stopBtn" type="button">Stop</button>
+      </div>
+
+      <h2>Presets</h2>
+      <div class="presets" id="presets"></div>
+      <p id="presetDesc"></p>
+
+      <h2 style="margin-top:14px">Parameters</h2>
+      <div class="ctl">
+        <div class="lab"><span>Mode</span></div>
+        <div class="seg" id="modeSeg">
+          <button type="button" data-v="steps">Steps</button>
+          <button type="button" data-v="gliss">Glissando</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Direction</span></div>
+        <div class="seg" id="dirSeg">
+          <button type="button" data-v="up">Up ↑</button>
+          <button type="button" data-v="down">Down ↓</button>
+        </div>
+      </div>
+      <div class="ctl" id="centerCtl">
+        <div class="lab"><span>Envelope center</span><output id="centerOut"></output></div>
+        <input type="range" id="center" min="0" max="1000" step="1" aria-label="Envelope center frequency">
+      </div>
+      <div class="ctl" id="sigmaCtl">
+        <div class="lab"><span>Envelope width σ</span><output id="sigmaOut"></output></div>
+        <input type="range" id="sigma" min="0.3" max="3" step="0.05" aria-label="Envelope width in octaves">
+      </div>
+      <div class="ctl">
+        <label class="check"><input type="checkbox" id="flat"> Flat envelope (control)</label>
+      </div>
+      <div class="ctl" id="noteCtl">
+        <div class="lab"><span>Step duration</span><output id="noteOut"></output></div>
+        <input type="range" id="noteDur" min="0.12" max="0.8" step="0.01" aria-label="Step duration">
+      </div>
+      <div class="ctl" id="spoCtl">
+        <div class="lab"><span>Glissando speed</span><output id="spoOut"></output></div>
+        <input type="range" id="spo" min="3" max="30" step="0.5" aria-label="Seconds per octave">
+      </div>
+      <div class="ctl" style="margin-bottom:0">
+        <div class="lab"><span>Volume</span><output id="volOut"></output></div>
+        <input type="range" id="vol" min="0" max="0.6" step="0.01" aria-label="Master volume">
+      </div>
+    </div>
+
+    <!-- Visualisation -->
+    <div class="viz">
+      <div class="panel">
+        <h2>Spectrum: partials under the envelope</h2>
+        <div class="vizrow">
+          <div>
+            <canvas id="partials" aria-label="Partial amplitudes on a log-frequency axis with the spectral envelope"></canvas>
+            <div class="legend">
+              <span><i style="background:var(--accent)"></i>Partials (octave-spaced sinusoids)</span>
+              <span><i style="background:var(--track)"></i>One partial, tracked</span>
+              <span><i style="background:var(--curve)"></i>Spectral envelope (fixed)</span>
+            </div>
+          </div>
+          <div>
+            <canvas id="chroma" aria-label="Pitch chroma circle"></canvas>
+            <div class="cap" style="text-align:center">Pitch chroma: position in the octave cycle</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Live spectrogram</h2>
+        <canvas id="spec" aria-label="Live spectrogram, log-frequency axis"></canvas>
+        <div class="cap">Measured from the audio output, 20 Hz to 12 kHz on a log scale. With the Gaussian envelope, lines fade out at the top and fade in at the bottom. With the flat envelope they start and stop at full brightness.</div>
+      </div>
+    </div>
+  </div>
+
+  <article>
+    <section>
+      <h3>Two dimensions of pitch</h3>
+      <p>Shepard (1964) argued that pitch has two parts. <em>Pitch height</em> is how high or low a sound is overall, and it keeps rising as frequency rises. <em>Pitch chroma</em> is a note's place within the octave (C, C♯, D … B, then C again), and it is circular.</p>
+      <p>Together they form a <em>helix</em>. Each turn of the spiral climbs one octave in height while chroma goes once around the circle. Notes an octave apart sit directly above one another: same chroma, different height.</p>
+    </section>
+    <section>
+      <h3>Why the illusion works</h3>
+      <p>Each Shepard tone is a stack of sine waves spaced exactly one octave apart, so it has a clear chroma but no single clear height. A fixed, bell-shaped <em>spectral envelope</em> sets each partial's loudness. As the partials slide upward, the top ones fade to silence and new ones fade in at the bottom, so the overall balance of energy never moves.</p>
+      <p>That removes the height cue and collapses the helix into a circle. Listeners judge each step by the shortest path around the chroma circle. Every one-semitone step sounds like "up," and after 12 steps the tone is exactly where it started.</p>
+    </section>
+    <section class="full">
+      <h3>What each preset shows</h3>
+      <dl class="pre">
+        <dt>Base</dt><dd>The classic Shepard scale: 12 semitone steps per cycle under a Gaussian envelope centered at 500 Hz, σ = 1 octave. It seems to rise forever.</dd>
+        <dt>Flat envelope</dt><dd>The control condition. Every partial is equally loud, so a full-strength partial vanishes near 10 kHz and another appears at 20 Hz once per cycle. The spectrum resets audibly every 12 steps, height becomes noticeable again, and the illusion breaks.</dd>
+        <dt>Narrow</dt><dd>σ = 0.5 octave. Only one or two partials are audible at a time, so the handoff from a fading top partial to the one an octave below becomes noticeable. Some listeners hear occasional octave drops.</dd>
+        <dt>Wide</dt><dd>σ = 2 octaves. The edges of the range are only about 20 dB down, so the wraparound leaks through. The result sits between Base and Flat.</dd>
+        <dt>Low center</dt><dd>Envelope centered at 150 Hz. The endless rise still works, but the whole sound is darker. The register you hear follows the fixed envelope, not the moving partials.</dd>
+        <dt>High center</dt><dd>Envelope centered at 1500 Hz. The same illusion in a brighter register.</dd>
+        <dt>Glissando</dt><dd>Jean-Claude Risset's continuous version. The partials glide smoothly (10 s per octave by default) instead of stepping.</dd>
+        <dt>Descending</dt><dd>The same scale stepping down. It falls forever.</dd>
+      </dl>
+    </section>
+    <section class="full">
+      <h3>Reference</h3>
+      <p class="ref">Shepard, R. N. (1964). Circularity in judgments of relative pitch. <i>The Journal of the Acoustical Society of America, 36</i>(12), 2346–2353.</p>
+    </section>
+  </article>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------------
+  // Shared constants: keep in sync with shepard.py
+  // ---------------------------------------------------------------------
+  var FMIN = 20, NP = 9, FMAX = FMIN * Math.pow(2, NP);  // 20 Hz .. 10240 Hz
+  var STEPS = 12, GAP = 0.05, FADE = 0.008;
+  var LOOKAHEAD = 0.12;   // s scheduled ahead of currentTime
+  var TICK_MS = 25;       // scheduler wake-up interval
+  var SEG = 0.02;         // s, glissando automation segment
+  var PARTIAL_SCALE = 0.25;
+
+  var DEFAULTS = { mode: "steps", direction: "up", center: 500, sigma: 1.0, flat: false, noteDur: 0.35, secPerOct: 10 };
+  var PRESETS = [
+    { id: "base",          label: "Base",          p: {}, desc: "Classic 12-step Shepard scale, Gaussian envelope at 500 Hz, σ = 1 octave." },
+    { id: "flat_envelope", label: "Flat envelope", p: { flat: true }, desc: "Control: all partials equally loud. Listen for the jump down once every 12 steps." },
+    { id: "narrow",        label: "Narrow",        p: { sigma: 0.5 }, desc: "σ = 0.5 octave. One or two partials dominate, so the handoff becomes audible." },
+    { id: "wide",          label: "Wide",          p: { sigma: 2.0 }, desc: "σ = 2 octaves. The wrap at the range edges starts to leak through." },
+    { id: "low_center",    label: "Low center",    p: { center: 150 }, desc: "Envelope at 150 Hz. Same endless rise in a darker register." },
+    { id: "high_center",   label: "High center",   p: { center: 1500 }, desc: "Envelope at 1500 Hz. Same endless rise in a brighter register." },
+    { id: "gliss",         label: "Glissando",     p: { mode: "gliss" }, desc: "Risset glissando: a continuous glide, 10 s per octave." },
+    { id: "descending",    label: "Descending",    p: { direction: "down" }, desc: "The Shepard scale stepping down forever." }
+  ];
+
+  var params = Object.assign({}, DEFAULTS, { volume: 0.15 });
+  var activePreset = "base";
+
+  // ---------------------------------------------------------------------
+  // Synthesis math
+  // ---------------------------------------------------------------------
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function positions(u) { var p = []; for (var k = 0; k < NP; k++) p.push(mod(k + u, NP)); return p; }
+  function freqOf(pos) { return FMIN * Math.pow(2, pos); }
+  function env(f) {
+    if (params.flat) return 1;
+    var d = Math.log2(f / params.center);
+    return Math.exp(-d * d / (2 * params.sigma * params.sigma));
+  }
+  function normAmps(freqs, nyq) {
+    var a = freqs.map(function (f) { return f < nyq ? env(f) : 0; });
+    var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * a[i];
+    var n = Math.sqrt(s) || 1;
+    return a.map(function (x) { return x / n; });
+  }
+
+  // ---------------------------------------------------------------------
+  // Audio engine: one OscillatorNode + GainNode per partial,
+  // lookahead scheduler on AudioContext time.
+  // ---------------------------------------------------------------------
+  var ctx = null, bus, master, analyser, run = null;
+  var oscs = [], gains = [];
+  var running = false, timer = null;
+  var u = 0;              // cycle position in octaves (kept in [0, NP))
+  var nextTime = 0;       // AudioContext time of the next unscheduled event
+  var curMode = null;     // mode currently being scheduled
+  var fresh = true;       // glissando needs an explicit frequency anchor
+  var timeline = [];      // what was scheduled, for the visualisation
+  var lastVis = { u: 0, gate: 0 };
+
+  function ensureContext() {
+    if (ctx) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    bus = ctx.createGain();
+    master = ctx.createGain();
+    master.gain.value = params.volume;
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    analyser.smoothingTimeConstant = 0.25;
+    analyser.minDecibels = -105;
+    analyser.maxDecibels = -30;
+    bus.connect(analyser);           // spectrogram is independent of volume
+    bus.connect(master);
+    master.connect(ctx.destination);
+    specData = new Uint8Array(analyser.frequencyBinCount);
+    buildSpecRows();
+  }
+
+  function start() {
+    if (running) return;
+    ensureContext();
+    var p = ctx.resume ? ctx.resume() : null;
+    var go = function () {
+      if (running) return;
+      var t = ctx.currentTime;
+      run = ctx.createGain();
+      run.connect(bus);
+      oscs = []; gains = [];
+      for (var k = 0; k < NP; k++) {
+        var o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(freqOf(mod(k + u, NP)), t);
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        o.connect(g); g.connect(run);
+        o.start(t);
+        oscs.push(o); gains.push(g);
+      }
+      nextTime = t + 0.05;
+      curMode = params.mode;
+      fresh = true;
+      timeline = [];
+      running = true;
+      setTransportUI();
+      tick();
+    };
+    if (p && p.then) p.then(go, go); else go();
+  }
+
+  function stop() {
+    if (!running) return;
+    running = false;
+    clearTimeout(timer);
+    var t = ctx.currentTime;
+    var r = run, os = oscs;
+    r.gain.setValueAtTime(1, t);
+    r.gain.linearRampToValueAtTime(0, t + 0.08);
+    os.forEach(function (o) { o.stop(t + 0.1); });
+    setTimeout(function () { try { r.disconnect(); } catch (e) {} }, 400);
+    oscs = []; gains = []; run = null;
+    lastVis.gate = 0;
+    setTransportUI();
+  }
+
+  function tick() {
+    if (!running) return;
+    var now = ctx.currentTime;
+    // If the tab was throttled and we fell behind, re-anchor slightly ahead.
+    if (nextTime < now) { nextTime = now + 0.02; fresh = true; }
+    var horizon = now + LOOKAHEAD;
+    while (nextTime < horizon) {
+      if (params.mode !== curMode) switchMode();
+      if (curMode === "gliss") scheduleSegment(); else scheduleNote();
+    }
+    while (timeline.length > 2 && timeline[0].t1 < now - 1) timeline.shift();
+    timer = setTimeout(tick, TICK_MS);
+  }
+
+  function switchMode() {
+    if (curMode === "gliss" && params.mode === "steps") {
+      // fade the continuous tone out before the first discrete note
+      var tEnd = nextTime + 0.03;
+      gains.forEach(function (g) { g.gain.linearRampToValueAtTime(0, tEnd); });
+      timeline.push({ type: "fade", t0: nextTime, t1: tEnd, u: u });
+      nextTime = tEnd + 0.02;
+      u = mod(Math.round(u * STEPS) / STEPS, NP);
+    }
+    if (params.mode === "gliss") fresh = true;
+    curMode = params.mode;
+  }
+
+  function scheduleSegment() {
+    var sign = params.direction === "up" ? 1 : -1;
+    var t0 = nextTime, t1 = t0 + SEG;
+    var u1 = u + sign * SEG / params.secPerOct;
+    var p0 = positions(u), p1 = positions(u1);
+    var f1 = p1.map(freqOf);
+    var a1 = normAmps(f1, ctx.sampleRate / 2);
+    for (var k = 0; k < NP; k++) {
+      var fr = oscs[k].frequency, g = gains[k].gain;
+      if (fresh) fr.setValueAtTime(freqOf(p0[k]), t0);
+      if (Math.abs(p1[k] - p0[k]) > NP / 2) {
+        // wrapped past the edge of the range: hold, then jump (phase stays continuous)
+        fr.setValueAtTime(f1[k], t1);
+      } else {
+        fr.linearRampToValueAtTime(f1[k], t1);
+      }
+      g.linearRampToValueAtTime(a1[k] * PARTIAL_SCALE, t1);
+    }
+    timeline.push({ type: "seg", t0: t0, t1: t1, u0: u, u1: u1 });
+    fresh = false;
+    u = mod(u1, NP);
+    nextTime = t1;
+  }
+
+  function scheduleNote() {
+    var sign = params.direction === "up" ? 1 : -1;
+    var t0 = nextTime, dur = params.noteDur, fade = Math.min(FADE, dur / 2);
+    var f = positions(u).map(freqOf);
+    var a = normAmps(f, ctx.sampleRate / 2);
+    for (var k = 0; k < NP; k++) {
+      var g = gains[k].gain, amp = a[k] * PARTIAL_SCALE;
+      oscs[k].frequency.setValueAtTime(f[k], t0);   // gain is 0 here, so no click
+      g.setValueAtTime(0, t0);
+      g.linearRampToValueAtTime(amp, t0 + fade);
+      g.setValueAtTime(amp, t0 + dur - fade);
+      g.linearRampToValueAtTime(0, t0 + dur);
+    }
+    timeline.push({ type: "note", t0: t0, t1: t0 + dur + GAP, dur: dur, fade: fade, u: u });
+    u = mod(u + sign / STEPS, NP);
+    nextTime = t0 + dur + GAP;
+  }
+
+  // State that is audible right now, for drawing in sync with the sound.
+  function visState() {
+    if (!running || !timeline.length) return lastVis;
+    var now = ctx.currentTime - (ctx.outputLatency || 0);
+    var e = null;
+    for (var i = timeline.length - 1; i >= 0; i--) { if (timeline[i].t0 <= now) { e = timeline[i]; break; } }
+    if (!e) return lastVis;
+    var s;
+    if (e.type === "seg") {
+      var fr = Math.min(1, Math.max(0, (now - e.t0) / (e.t1 - e.t0)));
+      s = { u: e.u0 + (e.u1 - e.u0) * fr, gate: 1 };
+    } else if (e.type === "note") {
+      var l = now - e.t0;
+      s = { u: e.u, gate: Math.max(0, Math.min(1, Math.min(l, e.dur - l) / e.fade)) };
+    } else {
+      s = { u: e.u, gate: Math.max(0, 1 - (now - e.t0) / (e.t1 - e.t0)) };
+    }
+    lastVis = s;
+    return s;
+  }
+
+  // ---------------------------------------------------------------------
+  // Drawing
+  // ---------------------------------------------------------------------
+  var css = getComputedStyle(document.documentElement);
+  function col(name) { return css.getPropertyValue(name).trim(); }
+  var C = { ink: col("--ink"), muted: col("--muted"), line: col("--line"), accent: col("--accent"), curve: col("--curve"), track: col("--track") };
+  var dpr = 1;
+
+  function fit(c) {
+    dpr = window.devicePixelRatio || 1;
+    var w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; return true; }
+    return false;
+  }
+
+  var pc = document.getElementById("partials"), px = pc.getContext("2d");
+  var TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  function tickLabel(f) { return f >= 1000 ? (f / 1000) + "k" : String(f); }
+
+  function drawPartials(st) {
+    fit(pc);
+    var W = pc.width, H = pc.height, d = dpr;
+    var L = 36 * d, R = 12 * d, T = 14 * d, B = 26 * d;
+    var w = W - L - R, h = H - T - B;
+    function X(f) { return L + Math.log2(f / FMIN) / NP * w; }
+    function Y(a) { return T + h - a * h; }
+    px.clearRect(0, 0, W, H);
+
+    // grid + axes
+    px.font = (11 * d) + "px -apple-system, Segoe UI, sans-serif";
+    px.lineWidth = 1 * d;
+    px.strokeStyle = C.line; px.fillStyle = C.muted;
+    px.textAlign = "center"; px.textBaseline = "top";
+    TICKS.forEach(function (f) {
+      var x = Math.round(X(f)) + 0.5;
+      px.beginPath(); px.moveTo(x, T); px.lineTo(x, T + h); px.stroke();
+      px.fillText(tickLabel(f), x, T + h + 6 * d);
+    });
+    px.textAlign = "right"; px.textBaseline = "middle";
+    [0, 0.5, 1].forEach(function (a) { px.fillText(a.toFixed(1), L - 8 * d, Y(a)); });
+    px.beginPath(); px.moveTo(L, T + h + 0.5); px.lineTo(L + w, T + h + 0.5); px.strokeStyle = C.muted; px.stroke();
+
+    // envelope curve
+    px.beginPath();
+    for (var i = 0; i <= 300; i++) {
+      var f = FMIN * Math.pow(2, NP * i / 300), y = Y(env(f));
+      if (i === 0) px.moveTo(X(f), params.flat ? Y(0) : y);
+      px.lineTo(X(f), y);
+    }
+    if (params.flat) px.lineTo(X(FMAX), Y(0));
+    px.strokeStyle = C.curve; px.lineWidth = 2 * d; px.stroke();
+
+    if (!params.flat) {
+      var xc = X(params.center);
+      px.setLineDash([3 * d, 4 * d]); px.lineWidth = 1 * d; px.strokeStyle = C.curve;
+      px.beginPath(); px.moveTo(xc, T); px.lineTo(xc, T + h); px.stroke(); px.setLineDash([]);
+    }
+
+    // partials: faint ghost = envelope height, solid = what is sounding now
+    var pos = positions(st.u), bw = 6 * d;
+    for (var k = NP - 1; k >= 0; k--) {
+      var fk = freqOf(pos[k]), a = env(fk), x = X(fk);
+      var c0 = k === 0 ? C.track : C.accent;
+      px.globalAlpha = 0.22; px.fillStyle = c0;
+      roundBar(x - bw / 2, Y(a), bw, Y(0) - Y(a), 2 * d);
+      px.globalAlpha = 1;
+      var ag = a * st.gate;
+      if (ag > 0.002) roundBar(x - bw / 2, Y(ag), bw, Y(0) - Y(ag), 2 * d);
+    }
+    px.globalAlpha = 1;
+  }
+  function roundBar(x, y, w, h, r) {
+    if (h <= 0) return;
+    r = Math.min(r, h, w / 2);
+    px.beginPath();
+    px.moveTo(x, y + h); px.lineTo(x, y + r);
+    px.quadraticCurveTo(x, y, x + r, y); px.lineTo(x + w - r, y);
+    px.quadraticCurveTo(x + w, y, x + w, y + r); px.lineTo(x + w, y + h);
+    px.closePath(); px.fill();
+  }
+
+  var cc = document.getElementById("chroma"), cx = cc.getContext("2d");
+  function drawChroma(st) {
+    fit(cc);
+    var W = cc.width, H = cc.height, d = dpr, r = Math.min(W, H) / 2 - 22 * d, ox = W / 2, oy = H / 2;
+    cx.clearRect(0, 0, W, H);
+    cx.lineWidth = 2 * d; cx.strokeStyle = C.line;
+    cx.beginPath(); cx.arc(ox, oy, r, 0, Math.PI * 2); cx.stroke();
+    cx.font = (10 * d) + "px -apple-system, Segoe UI, sans-serif";
+    cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillStyle = C.muted;
+    for (var i = 0; i < STEPS; i++) {
+      var a = i / STEPS * Math.PI * 2 - Math.PI / 2;
+      cx.beginPath(); cx.arc(ox + Math.cos(a) * r, oy + Math.sin(a) * r, 2 * d, 0, Math.PI * 2); cx.fillStyle = C.muted; cx.fill();
+      cx.fillText(String(i), ox + Math.cos(a) * (r + 13 * d), oy + Math.sin(a) * (r + 13 * d));
+    }
+    var ph = mod(st.u, 1), ang = ph * Math.PI * 2 - Math.PI / 2;
+    cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(ang) * r, oy + Math.sin(ang) * r);
+    cx.strokeStyle = C.track; cx.lineWidth = 1.5 * d; cx.stroke();
+    cx.beginPath(); cx.arc(ox + Math.cos(ang) * r, oy + Math.sin(ang) * r, 6 * d, 0, Math.PI * 2);
+    cx.fillStyle = C.track; cx.globalAlpha = running ? 1 : 0.5; cx.fill(); cx.globalAlpha = 1;
+    cx.fillStyle = C.ink; cx.font = (12 * d) + "px -apple-system, Segoe UI, sans-serif";
+    cx.fillText(params.direction === "up" ? "↻" : "↺", ox, oy);
+  }
+
+  // Spectrogram
+  var sc = document.getElementById("spec"), sx = sc.getContext("2d");
+  var specData = null, specRows = null, specGut = 34, SLO = 20, SHI = 12000;
+  var LUT = buildLUT();
+  var specAcc = 0, lastFrame = 0;
+
+  function buildLUT() {
+    var stops = [[0, [0, 0, 4]], [0.25, [59, 15, 112]], [0.5, [140, 41, 129]], [0.72, [222, 73, 104]], [0.88, [254, 159, 109]], [1, [252, 253, 191]]];
+    var lut = new Uint8ClampedArray(256 * 3);
+    for (var i = 0; i < 256; i++) {
+      var v = i / 255, j = 0;
+      while (j < stops.length - 2 && v > stops[j + 1][0]) j++;
+      var a = stops[j], b = stops[j + 1], t = (v - a[0]) / (b[0] - a[0]);
+      for (var c = 0; c < 3; c++) lut[i * 3 + c] = a[1][c] + (b[1][c] - a[1][c]) * t;
+    }
+    return lut;
+  }
+  function buildSpecRows() {
+    if (!analyser) return;
+    var H = sc.height, nyq = ctx.sampleRate / 2, n = analyser.frequencyBinCount;
+    specRows = new Float32Array(H);
+    for (var y = 0; y < H; y++) {
+      var f = SLO * Math.pow(SHI / SLO, 1 - y / Math.max(1, H - 1));
+      specRows[y] = Math.min(n - 1.001, f / nyq * n);
+    }
+  }
+  function drawSpecAxis() {
+    var d = dpr, g = specGut * d, H = sc.height;
+    sx.fillStyle = "#000"; sx.fillRect(0, 0, g, H);
+    sx.font = (10 * d) + "px -apple-system, Segoe UI, sans-serif";
+    sx.fillStyle = C.muted; sx.textAlign = "right"; sx.textBaseline = "middle";
+    [50, 100, 200, 500, 1000, 2000, 5000, 10000].forEach(function (f) {
+      var y = (1 - Math.log(f / SLO) / Math.log(SHI / SLO)) * (H - 1);
+      sx.fillText(tickLabel(f), g - 6 * d, y);
+      sx.fillRect(g - 3 * d, y, 3 * d, 1);
+    });
+  }
+  function resizeSpec() {
+    if (fit(sc)) { sx.fillStyle = "#000"; sx.fillRect(0, 0, sc.width, sc.height); buildSpecRows(); }
+    drawSpecAxis();
+  }
+  function drawSpec(dt) {
+    if (!analyser || !running || !specRows) return;
+    var d = dpr, W = sc.width, H = sc.height, g = Math.round(specGut * d);
+    specAcc += dt * 70 * d;                     // ~70 CSS px per second
+    var step = Math.floor(specAcc);
+    if (step < 1) return;
+    specAcc -= step;
+    step = Math.min(step, W - g - 1);
+    analyser.getByteFrequencyData(specData);
+    sx.drawImage(sc, g + step, 0, W - g - step, H, g, 0, W - g - step, H);
+    var img = sx.createImageData(step, H), px4 = img.data;
+    for (var y = 0; y < H; y++) {
+      var b = specRows[y], i0 = b | 0, fr = b - i0;
+      var v = (specData[i0] * (1 - fr) + specData[i0 + 1] * fr) | 0;
+      for (var x = 0; x < step; x++) {
+        var o = (y * step + x) * 4;
+        px4[o] = LUT[v * 3]; px4[o + 1] = LUT[v * 3 + 1]; px4[o + 2] = LUT[v * 3 + 2]; px4[o + 3] = 255;
+      }
+    }
+    sx.putImageData(img, W - step, 0);
+  }
+
+  function frame(ts) {
+    var dt = lastFrame ? Math.min(0.1, (ts - lastFrame) / 1000) : 0;
+    lastFrame = ts;
+    var st = visState();
+    drawPartials(st);
+    drawChroma(st);
+    drawSpec(dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------------------------------------------------------------------
+  // UI wiring
+  // ---------------------------------------------------------------------
+  function $(id) { return document.getElementById(id); }
+  var centerToSlider = function (hz) { return Math.round(1000 * Math.log(hz / 100) / Math.log(20)); };
+  var sliderToCenter = function (v) { return 100 * Math.pow(20, v / 1000); };
+
+  function syncUI() {
+    $("center").value = centerToSlider(params.center);
+    $("centerOut").textContent = Math.round(params.center) + " Hz";
+    $("sigma").value = params.sigma;
+    $("sigmaOut").textContent = params.sigma.toFixed(2) + " oct";
+    $("flat").checked = params.flat;
+    $("noteDur").value = params.noteDur;
+    $("noteOut").textContent = params.noteDur.toFixed(2) + " s";
+    $("spo").value = params.secPerOct;
+    $("spoOut").textContent = params.secPerOct + " s / octave";
+    $("vol").value = params.volume;
+    $("volOut").textContent = Math.round(params.volume * 100) + "%";
+    setSeg("modeSeg", params.mode);
+    setSeg("dirSeg", params.direction);
+    $("centerCtl").classList.toggle("dim", params.flat);
+    $("sigmaCtl").classList.toggle("dim", params.flat);
+    $("noteCtl").classList.toggle("dim", params.mode !== "steps");
+    $("spoCtl").classList.toggle("dim", params.mode !== "gliss");
+    Array.prototype.forEach.call($("presets").children, function (b) {
+      b.classList.toggle("active", b.dataset.id === activePreset);
+    });
+    var pr = PRESETS.filter(function (p) { return p.id === activePreset; })[0];
+    $("presetDesc").textContent = pr ? pr.desc : "Custom settings.";
+  }
+  function setSeg(id, v) {
+    Array.prototype.forEach.call($(id).children, function (b) { b.classList.toggle("active", b.dataset.v === v); });
+  }
+  function changed() { activePreset = null; syncUI(); }
+  function setTransportUI() {
+    $("startBtn").textContent = running ? "Playing" : "Start";
+    $("startBtn").classList.toggle("on", running);
+  }
+
+  PRESETS.forEach(function (pr) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = pr.label; b.dataset.id = pr.id;
+    b.addEventListener("click", function () {
+      Object.assign(params, DEFAULTS, pr.p);
+      activePreset = pr.id;
+      syncUI();
+      if (!running) start();
+    });
+    $("presets").appendChild(b);
+  });
+
+  $("modeSeg").addEventListener("click", function (e) { var v = e.target.dataset && e.target.dataset.v; if (v) { params.mode = v; changed(); } });
+  $("dirSeg").addEventListener("click", function (e) { var v = e.target.dataset && e.target.dataset.v; if (v) { params.direction = v; changed(); } });
+  $("center").addEventListener("input", function (e) { params.center = sliderToCenter(+e.target.value); changed(); });
+  $("sigma").addEventListener("input", function (e) { params.sigma = +e.target.value; changed(); });
+  $("flat").addEventListener("change", function (e) { params.flat = e.target.checked; changed(); });
+  $("noteDur").addEventListener("input", function (e) { params.noteDur = +e.target.value; changed(); });
+  $("spo").addEventListener("input", function (e) { params.secPerOct = +e.target.value; changed(); });
+  $("vol").addEventListener("input", function (e) {
+    params.volume = +e.target.value;
+    if (master) master.gain.setTargetAtTime(params.volume, ctx.currentTime, 0.02);
+    syncUI();
+  });
+  $("startBtn").addEventListener("click", start);
+  $("stopBtn").addEventListener("click", stop);
+  document.addEventListener("keydown", function (e) {
+    if (e.code === "Space" || e.key === " ") {
+      e.preventDefault();
+      if (e.repeat) return;
+      // a focused button would also "click" on Space; drop focus so it can't double-toggle
+      if (document.activeElement && document.activeElement.tagName === "BUTTON") document.activeElement.blur();
+      if (running) stop(); else start();
+    }
+  });
+  window.addEventListener("resize", resizeSpec);
+
+  syncUI();
+  setTransportUI();
+  resizeSpec();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
